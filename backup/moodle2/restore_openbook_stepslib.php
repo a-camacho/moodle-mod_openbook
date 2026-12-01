@@ -85,6 +85,12 @@ class restore_openbook_activity_structure_step extends restore_activity_structur
         if ($data->approvaltodate != 0) {
             $data->approvaltodate = $this->apply_date_offset($data->approvaltodate);
         }
+        if (!empty($data->securewindowfromdate)) {
+            $data->securewindowfromdate = $this->apply_date_offset($data->securewindowfromdate);
+        }
+        if (!empty($data->securewindowtodate)) {
+            $data->securewindowtodate = $this->apply_date_offset($data->securewindowtodate);
+        }
 
         $newitemid = $DB->insert_record('openbook', $data);
 
@@ -109,10 +115,12 @@ class restore_openbook_activity_structure_step extends restore_activity_structur
             $data->userid = $this->get_mappingid('user', $data->userid);
         }
 
-        $DB->insert_record('openbook_file', $data);
+        // Only student uploads are restored from the backup, teacher file rows are rebuilt in after_execute().
+        $data->commonteacherfile = 0;
 
-        // Note - the old contextid is required in order to be able to restore files stored in
-        // sub plugin file areas attached to the submissionid.
+        // The fileid still is the id of the file in the source activity here, it gets replaced by the
+        // id of the restored file in after_execute().
+        $DB->insert_record('openbook_file', $data);
     }
 
     /**
@@ -146,6 +154,12 @@ class restore_openbook_activity_structure_step extends restore_activity_structur
         if ($data->approvaltodate) {
             $data->approvaltodate = $this->apply_date_offset($data->approvaltodate);
         }
+        if (!empty($data->securewindowfromdate)) {
+            $data->securewindowfromdate = $this->apply_date_offset($data->securewindowfromdate);
+        }
+        if (!empty($data->securewindowtodate)) {
+            $data->securewindowtodate = $this->apply_date_offset($data->securewindowtodate);
+        }
         // Flags mailed and locked need no translation on restore.
 
         $DB->insert_record('openbook_overrides', $data);
@@ -153,41 +167,102 @@ class restore_openbook_activity_structure_step extends restore_activity_structur
 
     /**
      * Once the database tables have been fully restored, restore the files
+     * and link the openbook_file rows to the restored files.
      *
      * @return void
      */
     protected function after_execute() {
-        $this->add_related_files('mod_openbook', 'attachment', null);
+        // Activity content, restored with or without user data.
+        $this->add_related_files('mod_openbook', 'intro', null);
+        // The item id of the teacher files is the id of the openbook instance.
+        $this->add_related_files('mod_openbook', 'commonteacherfiles', 'openbook');
+
+        if ($this->get_setting_value('userinfo')) {
+            // The item id of the student uploads is the id of the uploading user. User mappings do not
+            // store the old context id, so add_related_files() can't be used to map them.
+            $results = restore_dbops::send_files_to_pool(
+                $this->get_basepath(),
+                $this->get_restoreid(),
+                'mod_openbook',
+                'attachment',
+                $this->task->get_old_contextid(),
+                $this->task->get_userid(),
+                'user',
+                null,
+                null,
+                true
+            );
+            $resultstoadd = [];
+            foreach ($results as $result) {
+                $this->log($result->message, $result->level);
+                $resultstoadd[$result->code] = true;
+            }
+            $this->task->add_result($resultstoadd);
+        }
+
+        $this->relink_student_files();
+        $this->rebuild_teacher_file_rows();
     }
 
     /**
-     * Proceses to execute after the restoration, handles links to restored files
+     * Points the restored openbook_file rows to the restored files.
      *
+     * The rows come from the backup with the file ids of the source activity. Every row is linked to the
+     * restored file of the same user with the same name, rows without a restored file are removed, so no
+     * row ever keeps a reference to a file of another activity.
+     *
+     * @return void
      */
-    protected function after_restore() {
+    protected function relink_student_files() {
         global $DB;
 
-        // Get set new fileids after restoring.
-
-        $pubid = $this->get_new_parentid('openbook');
-
-        $coursemodule = get_coursemodule_from_instance('openbook', $pubid);
-
-        $context = context_module::instance($coursemodule->id);
-
-        $contextid = $context->id;
+        $openbookid = $this->task->get_activityid();
 
         $fs = get_file_storage();
-        $files = $fs->get_area_files($contextid, 'mod_openbook', 'attachment');
+        $files = $fs->get_area_files($this->task->get_contextid(), 'mod_openbook', 'attachment', false, 'id', false);
+
+        $fileids = [];
+        foreach ($files as $file) {
+            $fileids[$file->get_itemid() . '/' . $file->get_filename()] = $file->get_id();
+        }
+
+        $rows = $DB->get_records('openbook_file', ['openbook' => $openbookid], 'id', 'id, userid, filename, fileid');
+        foreach ($rows as $row) {
+            $key = $row->userid . '/' . $row->filename;
+            if (!isset($fileids[$key])) {
+                // No restored file for this row (e.g. teacher file rows of backups made by older versions).
+                $DB->delete_records('openbook_file', ['id' => $row->id]);
+                continue;
+            }
+            $DB->set_field('openbook_file', 'fileid', $fileids[$key], ['id' => $row->id]);
+            // Each file belongs to exactly one row.
+            unset($fileids[$key]);
+        }
+    }
+
+    /**
+     * Creates the openbook_file rows of the restored teacher files.
+     *
+     * @return void
+     */
+    protected function rebuild_teacher_file_rows() {
+        global $DB;
+
+        $fs = get_file_storage();
+        $files = $fs->get_area_files($this->task->get_contextid(), 'mod_openbook', 'commonteacherfiles', false, 'id', false);
 
         foreach ($files as $file) {
-            $contingencies = [
-                    'openbook' => $pubid,
-                    // We need to look for the new user ID if there is one!
-                    'userid' => $this->get_mappingid('user', $file->get_itemid(), $file->get_itemid()),
-                    'filename' => $file->get_filename(),
-            ];
-            $DB->set_field('openbook_file', 'fileid', $file->get_id(), $contingencies);
+            $row = new stdClass();
+            $row->openbook = $this->task->get_activityid();
+            // The owner is the mapped uploader, or the user doing the restore if the uploader is not part of the backup.
+            $row->userid = $file->get_userid() ?: $this->task->get_userid();
+            $row->timecreated = $file->get_timecreated();
+            $row->fileid = $file->get_id();
+            $row->filename = $file->get_filename();
+            $row->teacherapproval = 0;
+            $row->studentapproval = 0;
+            $row->commonteacherfile = 1;
+            $DB->insert_record('openbook_file', $row);
         }
     }
 }
