@@ -1528,7 +1528,8 @@ class openbook {
             $scope = ['fileid' => $fileid, 'openbook' => $this->instance->id];
             if ($teacherapprove || $teacherreject) {
                 $DB->set_field('openbook_file', 'teacherapproval', $newteacherapproval, $scope);
-            } else { // Reset student approval.
+            } else {
+                // Reset student approval.
                 $DB->set_field('openbook_file', 'studentapproval', 0, $scope);
             }
 
@@ -1871,7 +1872,8 @@ class openbook {
                     if ($t->id == $user->id) {
                         continue; // Do not send to one self!
                     }
-                    if (!groups_get_all_groups($this->course->id, $t->id)) { // Ugly hack!
+                    // Ugly hack!
+                    if (!groups_get_all_groups($this->course->id, $t->id)) {
                         $graders[$t->id] = $t;
                     }
                 }
