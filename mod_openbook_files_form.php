@@ -170,7 +170,8 @@ class mod_openbook_files_form extends moodleform {
             if ($openbook->is_open()) {
                 $buttonarray = [];
 
-                if (empty($table)) { // This means, there are no files shown!
+                // This means, there are no files shown!
+                if (empty($table)) {
                     $label = get_string('add_uploads', 'openbook');
                 } else {
                     $label = get_string('edit_uploads', 'openbook');
