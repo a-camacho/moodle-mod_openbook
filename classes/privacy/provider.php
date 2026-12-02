@@ -23,6 +23,7 @@
  * @copyright     2025 University of Geneva {@link http://www.unige.ch}
  * @license       http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 namespace mod_openbook\privacy;
 
 use core_privacy\local\metadata\collection;
