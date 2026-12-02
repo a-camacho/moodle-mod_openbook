@@ -126,7 +126,7 @@ class manager {
             return 0;
         }
 
-        $tableprefix = empty($groupids) ? '' : 'of.';
+        $tableprefix = empty($groupids) ? '' : 'obf.';
         $select = $tableprefix . 'openbook = :openbookid';
         $params = [
             'openbookid' => $this->instance->id,
@@ -143,11 +143,11 @@ class manager {
 
         // Groups filtering is applied.
         [$gsql, $gparams] = $this->db->get_in_or_equal($groupids, SQL_PARAMS_NAMED);
-        $query = "SELECT COUNT(DISTINCT of.userid)
-                FROM {openbook_file} of, {groups_members} gm
+        $query = "SELECT COUNT(DISTINCT obf.userid)
+                FROM {openbook_file} obf, {groups_members} gm
                WHERE $select
                      AND (gm.groupid $gsql OR gm.groupid = 0)
-                     AND of.userid = gm.userid";
+                     AND obf.userid = gm.userid";
         return $this->db->count_records_sql($query, $params + $gparams);
     }
 
