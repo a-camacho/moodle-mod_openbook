@@ -37,10 +37,12 @@ A possible teaching scenario could look like this:
 She also chooses if submissions are private (cannot be shared between students), can be shared between students (with student
 approval) or are shared automatically.
 
-* Students submit documents during the submission period. They also choose whether if they want to share the documents with peers
-or not (if sharing and student approval are enabled).
+* Students submit documents during the submission period ("Upload from" / "To" settings). Both dates are optional: without a
+start date students can upload as soon as the activity is available, without an end date uploads stay open, and if no date is set
+at all students can upload at any time. Students also choose whether they want to share the documents with peers or not (if
+sharing and student approval are enabled).
 
-* Once submission period ends
+* Once the submission period ends (or at any time, if no end date is set)
   * Teacher approves documents (if needed).
   * Students can access (download) uploaded documents.
 
