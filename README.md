@@ -58,6 +58,25 @@ Installation
 * Log into Moodle as administrator.
 * Open the administration area (http://your-moodle-site/admin) to start the installation automatically.
 
+Server requirements
+-------------------
+
+The bundled PDF.js viewer is made of JavaScript module files with the `.mjs` extension. Browsers only load them if the web server
+sends them with a JavaScript content type (`text/javascript` or `application/javascript`). Some servers do not know the `.mjs`
+extension and send `text/plain` or `application/octet-stream` instead: the viewer then opens, but no PDF is displayed.
+
+To check your server, look at the `Content-Type` header returned for one of these files:
+
+    curl -I https://your-moodle-site/mod/openbook/pdfjs-dist/build/pdf.mjs
+
+If it is not a JavaScript content type, add the mapping and reload the web server:
+
+* Apache: add `AddType text/javascript .mjs` to the server or virtual host configuration (or add `mjs` to the JavaScript line of
+`/etc/mime.types`).
+* nginx: add `mjs` to the JavaScript line of `mime.types`, for instance `application/javascript js mjs;`.
+
+This applies to both the modern and the legacy viewer.
+
 
 Privacy API
 --------------
