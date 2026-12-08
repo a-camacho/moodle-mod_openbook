@@ -99,6 +99,11 @@ class backup_openbook_activity_structure_step extends backup_activity_structure_
         // Define sources.
         $openbook->set_source_table('openbook', ['id' => backup::VAR_ACTIVITYID]);
 
+        // Activity content, always included (also when duplicating or copying without user data):
+        // the description files and the teacher files, which are visible to every participant.
+        $openbook->annotate_files('mod_openbook', 'intro', null);
+        $openbook->annotate_files('mod_openbook', 'commonteacherfiles', null);
+
         if ($userinfo) {
             // Build the tree.
             $openbook->add_child($overrides);
@@ -108,17 +113,22 @@ class backup_openbook_activity_structure_step extends backup_activity_structure_
 
             $override->set_source_table('openbook_overrides', ['openbook' => backup::VAR_PARENTID]);
 
-            $file->set_source_table('openbook_file', ['openbook' => backup::VAR_PARENTID]);
-
-            $file->annotate_files('mod_openbook', 'attachment', null);
+            // Student uploads only. The rows of the teacher files are not backed up,
+            // they are rebuilt from the restored files (see restore_openbook_activity_structure_step).
+            $file->set_source_sql(
+                'SELECT *
+                   FROM {openbook_file}
+                  WHERE openbook = ?
+                    AND (commonteacherfile = 0 OR commonteacherfile IS NULL)',
+                [backup::VAR_PARENTID]
+            );
 
             // Define id annotations.
             $override->annotate_ids('user', 'userid');
             $override->annotate_ids('group', 'groupid');
             $file->annotate_ids('user', 'userid');
 
-            // Define file annotations.
-            // This file area hasn't itemid.
+            // Student uploads, the item id of this file area is the id of the uploading user.
             $openbook->annotate_files('mod_openbook', 'attachment', null);
         }
 

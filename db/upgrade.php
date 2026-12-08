@@ -33,5 +33,25 @@
 function xmldb_openbook_upgrade($oldversion) {
     global $DB;
 
+    if ($oldversion < 2026120100) {
+        // Backups made by older versions restored openbook_file rows which still referenced the files
+        // of the source activity (or no file at all). Remove every row which is not linked to a file
+        // of its own activity, the files themselves are left untouched.
+        $sql = "SELECT ofile.id
+                  FROM {openbook_file} ofile
+                  JOIN {course_modules} cm ON cm.instance = ofile.openbook
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                  JOIN {context} ctx ON ctx.instanceid = cm.id AND ctx.contextlevel = :contextlevel
+             LEFT JOIN {files} f ON f.id = ofile.fileid AND f.contextid = ctx.id AND f.component = :component
+                 WHERE f.id IS NULL";
+        $params = ['modname' => 'openbook', 'contextlevel' => CONTEXT_MODULE, 'component' => 'mod_openbook'];
+        $ids = $DB->get_fieldset_sql($sql, $params);
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $DB->delete_records_list('openbook_file', 'id', $chunk);
+        }
+
+        upgrade_mod_savepoint(true, 2026120100, 'openbook');
+    }
+
     return true;
 }

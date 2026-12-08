@@ -244,13 +244,14 @@ function openbook_reset_userdata($data) {
         $openbooks = $DB->get_records('openbook', ['course' => $data->courseid]);
 
         foreach ($openbooks as $openbook) {
-            $filerecords = $DB->get_records('openbook_file', ['openbook' => $openbook->id]);
-
-            $fs = get_file_storage();
-            foreach ($filerecords as $filerecord) {
-                if ($file = $fs->get_file_by_id($filerecord->fileid)) {
-                    $file->delete();
-                }
+            // Only ever delete the files of this activity. Deleting by openbook_file.fileid is not safe,
+            // a row could reference a file of another activity (e.g. in courses copied by older versions).
+            $cm = get_coursemodule_from_instance('openbook', $openbook->id, 0, false, IGNORE_MISSING);
+            if ($cm) {
+                $context = context_module::instance($cm->id);
+                $fs = get_file_storage();
+                $fs->delete_area_files($context->id, 'mod_openbook', 'attachment');
+                $fs->delete_area_files($context->id, 'mod_openbook', 'commonteacherfiles');
             }
 
             $DB->delete_records('openbook_file', ['openbook' => $openbook->id]);
