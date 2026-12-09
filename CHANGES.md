@@ -2,6 +2,10 @@
 
 ## Changes
 
+### v5.3-r2
+
+* 2026-12-09 - CAMP related release.
+
 ### v5.3-r1
 
 * 2026-12-08 - Bugfix: Fix backup/restore so copies get their own files.
