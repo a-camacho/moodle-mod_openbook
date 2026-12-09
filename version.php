@@ -26,9 +26,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version  = 2026120100;
+$plugin->version  = 2026120900;
 $plugin->requires = 2024100700;
 $plugin->component = 'mod_openbook';
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release  = "v5.2-r4";
-$plugin->supported = [405, 502];
+$plugin->release  = "v5.3-r1";
+$plugin->supported = [405, 503];
